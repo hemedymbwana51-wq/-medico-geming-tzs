@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medico Geming</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;margin:0;padding:16px}
+h1{font-size:20px}
+nav button{background:none;border:1px solid #30363d;color:#e6edf3;padding:8px 12px;border-radius:8px;margin:4px}
+nav button.active{background:#2ea043;border-color:#2ea043}
+.sec{display:none;max-width:700px;margin:auto}.sec.show{display:block}
+.card,.row,form,.pay{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;margin:8px 0}
+img.t{width:100%;max-height:160px;object-fit:cover;border-radius:8px}
+input,select,textarea{width:100%;padding:8px;margin:4px 0 10px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;box-sizing:border-box}
+button.p{background:#2ea043;color:#fff;border:0;padding:10px;border-radius:8px;width:100%;cursor:pointer}
+button.s{padding:5px 10px;border-radius:6px;background:none;border:1px solid #30363d;color:#e6edf3;cursor:pointer;margin:2px}
+.price{color:#2ea043;font-weight:bold}
+.st{font-size:12px;padding:2px 8px;border-radius:12px}
+.pending{color:#d29922}.approved{color:#2ea043}.rejected{color:#da3633}
+.thumb{width:70px;height:70px;object-fit:cover;border-radius:6px;float:left;margin-right:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>🎮 Medico Geming</h1>
+<nav>
+  <button class="active" data-t="home">Mods & Maps</button>
+  <button data-t="pay">Lipa</button>
+  <button data-t="admin">Admin</button>
+</nav>
+
+<div id="home" class="sec show">
+  <div id="list"></div>
+</div>
+
+<div id="pay" class="sec">
+  <div class="pay">Lipa kwenda: <b>M-Pesa 0XXXXXXXXX (Jina la mmiliki)</b></div>
+  <form id="payForm">
+    <label>Jina lako</label><input id="pName" required>
+    <label>Namba ya simu</label><input id="pPhone" type="tel" required>
+    <label>Bidhaa</label><select id="pItem"></select>
+    <label>Picha ya risiti</label><input id="pShot" type="file" accept="image/*" required>
+    <button class="p">Tuma Malipo</button>
+    <p id="pMsg"></p>
+  </form>
+</div>
+
+<div id="admin" class="sec">
+  <form id="loginForm">
+    <label>Password ya admin</label><input id="aPass" type="password">
+    <button class="p">Ingia</button>
+  </form>
+  <div id="panel" style="display:none">
+    <form id="itemForm">
+      <select id="iType"><option>Mod</option><option>Map</option></select>
+      <input id="iTitle" placeholder="Jina" required>
+      <textarea id="iDesc" placeholder="Maelezo"></textarea>
+      <input id="iPrice" type="number" placeholder="Bei (TZS)" required>
+      <input id="iImg" type="file" accept="image/*">
+      <button class="p">Hifadhi</button>
+    </form>
+    <h3>Mods & Maps</h3><div id="aItems"></div>
+    <h3>Malipo</h3><div id="aPays"></div>
+  </div>
+</div>
+
+<script>
+const ADMIN_PASS = "badilisha123"; // BADILISHA HII
+let items = [], pays = [], id = 1;
+const $ = x => document.getElementById(x);
+const money = n => Number(n).toLocaleString();
+const read = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll(".sec").forEach(x => x.classList.remove("show"));
+  b.classList.add("active"); $(b.dataset.t).classList.add("show");
+});
+
+function renderList() {
+  $("list").innerHTML = items.length ? items.map(i => `
+    <div class="card">
+      ${i.img ? `<img class="t" src="${i.img}">` : ""}
+      <b>[${i.type}] ${i.title}</b>
+      <p>${i.desc}</p>
+      <span class="price">TZS ${money(i.price)}</span>
+    </div>`).join("") : "<p>Hakuna mods wala maps bado.</p>";
+  $("pItem").innerHTML = items.map(i => `<option value="${i.id}">${i.title} - TZS ${money(i.price)}</option>`).join("");
+}
+
+$("pForm") ; // placeholder
+$("payForm").onsubmit = async e => {
+  e.preventDefault();
+  const item = items.find(i => i.id == $("pItem").value);
+  pays.unshift({ id: id++, name: $("pName").value, phone: $("pPhone").value,
+    item: item ? item.title : "-", price: item ? item.price : 0,
+    shot: await read($("pShot").files[0]), status: "pending", date: new Date().toLocaleString() });
+  e.target.reset(); $("pMsg").textContent = "Malipo yametumwa!"; renderAdmin();
+};
+
+$("loginForm").onsubmit = e => {
+  e.preventDefault();
+  if ($("aPass").value === ADMIN_PASS) { $("panel").style.display = "block"; renderAdmin(); }
+  else alert("Password si sahihi");
+};
+
+$("itemForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = $("iImg").files[0];
+  items.push({ id: id++, type: $("iType").value, title: $("iTitle").value, desc: $("iDesc").value,
+    price: Number($("iPrice").value), img: f ? await read(f) : null });
+  e.target.reset(); renderList(); renderAdmin();
+};
+
+function delItem(x) { items = items.filter(i => i.id !== x); renderList(); renderAdmin(); }
+function setStatus(x, s) { const p = pays.find(p => p.id === x); if (p) p.status = s; renderAdmin(); }
+
+function renderAdmin() {
+  $("aItems").innerHTML = items.map(i => `
+    <div class="row">${i.title} - TZS ${money(i.price)}
+      <button class="s" onclick="delItem(${i.id})">Futa</button></div>`).join("") || "<p>Hakuna bado.</p>";
+  $("aPays").innerHTML = pays.map(p => `
+    <div class="row">
+      <img class="thumb" src="${p.shot}" onclick="window.open(this.src)">
+      <b>${p.name}</b> - ${p.phone}<br>${p.item} (TZS ${money(p.price)})<br>
+      <span class="st ${p.status}">${p.status}</span><br>
+      <button class="s" onclick="setStatus(${p.id},'approved')">Thibitisha</button>
+      <button class="s" onclick="setStatus(${p.id},'rejected')">Kataa</button>
+    </div>`).join("") || "<p>Hakuna malipo bado.</p>";
+}
+renderList();
+</script>
+</body>
+</html>
